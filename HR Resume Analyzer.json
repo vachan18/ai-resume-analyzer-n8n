@@ -1,0 +1,452 @@
+{
+  "name": "HR Resume Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "HR Resume Analyzer",
+        "formDescription": "Upload a resume PDF and provide the job description for AI-powered analysis",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Resume PDF",
+              "fieldType": "file",
+              "fieldName": "resume",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Job Description",
+              "fieldType": "textarea",
+              "fieldName": "jobDescription",
+              "placeholder": "Paste the complete job description here...",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Candidate Name",
+              "fieldName": "candidateName",
+              "placeholder": "e.g. John Doe",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Candidate Email",
+              "fieldType": "email",
+              "fieldName": "candidateEmail",
+              "placeholder": "e.g. john@example.com",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thank you! Your resume is being analyzed. You will receive the results via email shortly."
+            }
+          }
+        }
+      },
+      "id": "edabe42a-422e-4cbf-a7c4-0c7f1d55741d",
+      "name": "Resume Upload Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        240,
+        400
+      ],
+      "webhookId": "6f091d8a-4652-4148-a066-bce42e25cc84"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "resume",
+        "options": {
+          "joinPages": true
+        }
+      },
+      "id": "6442a644-5a58-4846-ad3b-75e757670f92",
+      "name": "Extract Resume Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert HR resume analyzer. Compare the candidate's resume against the job description and provide a detailed analysis.\n\n**Job Description:**\n{{ $(\"Resume Upload Form\").item.json.jobDescription }}\n\n**Resume:**\n{{ $(\"Extract Resume Text\").item.json.text }}\n\n**Instructions:**\n1. Calculate a match score from 0-100 based on how well the resume matches the job requirements\n2. List 3-5 key strengths that make this candidate suitable\n3. List 2-4 missing skills or qualifications from the job description\n4. Make a decision: \"Shortlisted\" (score >= 60) or \"Rejected\" (score < 60)\n5. Provide a brief summary (2-3 sentences)\n6. Calculate skillMatchPercentage (0-100) based on how many required skills the candidate has\n7. Determine experienceLevel: \"Entry\", \"Mid\", \"Senior\", or \"Expert\" based on years of experience\n\nBe objective and thorough in your analysis.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert HR resume analyzer. Analyze resumes objectively and provide structured feedback."
+        }
+      },
+      "id": "2a19fcad-a592-482f-99fe-bd40e337b1ad",
+      "name": "Resume Analyzer AI",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"matchScore\": 85,\n  \"decision\": \"Shortlisted\",\n  \"strengths\": [\"5+ years Python experience\", \"AWS expertise\", \"Microservices architecture\"],\n  \"missingSkills\": [\"Kubernetes\", \"GraphQL\"],\n  \"summary\": \"Strong candidate with relevant experience in Python and AWS. Missing some nice-to-have skills.\",\n  \"experienceLevel\": \"Senior\",\n  \"skillMatchPercentage\": 78\n}",
+        "autoFix": true
+      },
+      "id": "d8d54b5d-5530-4bca-b7d8-56ebfda2bbf6",
+      "name": "Analysis Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        864,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1UOgU5gbKf7I_NCK65IIZ5PajRHB99irP_YzS9E18DGQ",
+          "mode": "list",
+          "cachedResultName": "Analyser 1 ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1UOgU5gbKf7I_NCK65IIZ5PajRHB99irP_YzS9E18DGQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1UOgU5gbKf7I_NCK65IIZ5PajRHB99irP_YzS9E18DGQ/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "e05145b0-d42b-4234-8370-d13deda84dad",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1360,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "vRKcA0btKNbqcJGA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Resume Upload Form\").item.json.candidateEmail }}",
+        "subject": "=Resume Analysis Results - {{ $(\"Resume Upload Form\").item.json.candidateName }}",
+        "message": "=<h2>Resume Analysis Results</h2>\n<p>Dear {{ $(\"Resume Upload Form\").item.json.candidateName }},</p>\n<p>Thank you for submitting your resume. Here are the analysis results:</p>\n<h3>Overall Match Score: {{ $(\"Resume Analyzer AI\").item.json.output.matchScore }}/100</h3>\n<h3>Decision: <strong>{{ $(\"Resume Analyzer AI\").item.json.output.decision }}</strong></h3>\n<h4>Strengths:</h4>\n<ul>\n{{ $(\"Resume Analyzer AI\").item.json.output.strengths.map(s => \"<li>\" + s + \"</li>\").join(\"\") }}\n</ul>\n<h4>Missing Skills:</h4>\n<ul>\n{{ $(\"Resume Analyzer AI\").item.json.output.missingSkills.map(s => \"<li>\" + s + \"</li>\").join(\"\") }}\n</ul>\n<h4>Summary:</h4>\n<p>{{ $(\"Resume Analyzer AI\").item.json.output.summary }}</p>\n<p>Please find the detailed analysis report attached.</p>\n<p>Best regards,<br>HR Team</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          },
+          "senderName": "HR Resume Analyzer"
+        }
+      },
+      "id": "2ce75f51-f1bf-4a08-a196-2cc3aeae277c",
+      "name": "Send Analysis Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1584,
+        496
+      ],
+      "webhookId": "ce2e6cff-c6d9-4174-afa4-c8591e9648fe",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DxdZOaoYX8VMPje8",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "maxTokensToSample": 4096,
+          "temperature": 0.3
+        }
+      },
+      "id": "141b75ea-96d7-4679-984c-0fd779b3f418",
+      "name": "Groq Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        768,
+        832
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "VIBezhLUcFGtOUSI",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "candidate_id",
+              "name": "Candidate_ID",
+              "value": "={{ $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "full_name",
+              "name": "Full_Name",
+              "value": "={{ $(\"Resume Upload Form\").item.json.candidateName }}",
+              "type": "string"
+            },
+            {
+              "id": "email",
+              "name": "Email",
+              "value": "={{ $(\"Resume Upload Form\").item.json.candidateEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "phone",
+              "name": "Phone",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "location",
+              "name": "Location",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "degree",
+              "name": "Degree",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "university",
+              "name": "University",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "experience_years",
+              "name": "Experience_Years",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "skills",
+              "name": "Skills",
+              "value": "={{ $json.output.strengths.join(\", \") }}",
+              "type": "string"
+            },
+            {
+              "id": "resume_link",
+              "name": "Resume_Link",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "resume_text",
+              "name": "Resume_Text",
+              "value": "={{ $(\"Extract Resume Text\").item.json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "applied_role",
+              "name": "Applied_Role",
+              "value": "={{ $(\"Resume Upload Form\").item.json.jobDescription.substring(0, 100) }}",
+              "type": "string"
+            },
+            {
+              "id": "application_date",
+              "name": "Application_Date",
+              "value": "={{ $now.toFormat(\"yyyy-MM-dd\") }}",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "Status",
+              "value": "={{ $json.output.decision }}",
+              "type": "string"
+            },
+            {
+              "id": "ai_score",
+              "name": "AI_Score",
+              "value": "={{ $json.output.matchScore }}",
+              "type": "number"
+            },
+            {
+              "id": "skill_match",
+              "name": "Skill_Match_%",
+              "value": "={{ $json.output.skillMatchPercentage }}",
+              "type": "number"
+            },
+            {
+              "id": "missing_skills",
+              "name": "Missing_Skills",
+              "value": "={{ $json.output.missingSkills.join(\", \") }}",
+              "type": "string"
+            },
+            {
+              "id": "ai_recommendation",
+              "name": "AI_Recommendation",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "experience_level",
+              "name": "Experience_Level",
+              "value": "={{ $json.output.experienceLevel }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ba74f594-b25b-4e87-9846-2fe6db9496f4",
+      "name": "Format Excel Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1136,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "={{ $(\"Resume Upload Form\").item.json.candidateName }}_Analysis_{{ $now.toFormat(\"yyyy-MM-dd\") }}.xlsx",
+          "headerRow": true,
+          "sheetName": "Resume Analysis"
+        }
+      },
+      "id": "47793ffe-1641-4d55-92d7-0ad7f3f49378",
+      "name": "Convert to Excel",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        496
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Resume Upload Form": {
+      "main": [
+        [
+          {
+            "node": "Extract Resume Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Resume Text": {
+      "main": [
+        [
+          {
+            "node": "Resume Analyzer AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Analyzer AI": {
+      "main": [
+        [
+          {
+            "node": "Format Excel Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Resume Analyzer AI",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Resume Analyzer AI",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Analysis Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Excel Data": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Convert to Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to Excel": {
+      "main": [
+        [
+          {
+            "node": "Send Analysis Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1e9ade1c-895a-4a76-b59f-092febb27fb2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c28aaa101dcb8f75ea4560af13e529123d7a70274092cc171e5bfc429b280da3"
+  },
+  "id": "vfsFLSdQdFaDs6VU",
+  "tags": []
+}
